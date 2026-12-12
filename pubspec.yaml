@@ -1,0 +1,40 @@
+name: task_management_application
+description: An offline-first task manager for Android and Chrome.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.3
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_bloc: 9.1.1
+  get_it: 9.2.1
+  injectable: 3.0.0
+  hive: 2.2.3
+  hive_flutter: 1.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  injectable_generator: 3.0.2
+  build_runner: 2.15.0
+  mocktail: 1.0.4
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/fonts/LICENSE-Roboto.txt
+    - assets/images/no_task.png
+  fonts:
+    - family: Roboto
+      fonts:
+        - asset: assets/fonts/Roboto-Regular.ttf
+        - asset: assets/fonts/Roboto-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Roboto-Bold.ttf
+          weight: 700
