@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../domain/entities/task.dart';
 
+const taskPageMaxWidth = 530.0;
 const taskLightBackground = Color(0xfff3f3f5);
 const taskPeach = Color(0xfff8c4b0);
 const taskLightPeach = Color(0xfffce0d4);
@@ -44,9 +45,9 @@ const taskCharcoalGradient = LinearGradient(
       border: const Color(0xffb44562),
     ),
     (TaskPriority.low, true) => (
-      background: const Color(0xff283d23),
-      foreground: const Color(0xffc9ebad),
-      border: const Color(0xff638854),
+      background: const Color(0xff47332f),
+      foreground: taskPeach,
+      border: const Color(0xffa47566),
     ),
     (TaskPriority.medium, true) => (
       background: const Color(0xff4a3426),

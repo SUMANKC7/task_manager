@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../domain/entities/task.dart';
 import '../bloc/tasks_bloc.dart';
+import '../bloc/tasks_state.dart';
 import 'task_appearance.dart';
 
 String enumLabel(Enum value) =>
@@ -59,13 +60,11 @@ class TaskMetadata extends StatelessWidget {
       children: [
         _Badge(
           label: '${enumLabel(task.priority)} priority',
-          icon: Icons.flag_outlined,
           background: priority.$1,
           foreground: priority.$2,
         ),
         _Badge(
           label: enumLabel(task.status),
-          icon: completed ? Icons.check : Icons.circle_outlined,
           background: completed
               ? colors.primaryContainer
               : colors.surfaceContainerHigh,
@@ -75,7 +74,6 @@ class TaskMetadata extends StatelessWidget {
         ),
         _Badge(
           label: dueDateLabel(context, task.dueDate),
-          icon: Icons.event_outlined,
           background: overdue
               ? colors.errorContainer
               : colors.surfaceContainerHigh,
@@ -96,13 +94,11 @@ class TaskMetadata extends StatelessWidget {
 class _Badge extends StatelessWidget {
   const _Badge({
     required this.label,
-    required this.icon,
     required this.background,
     required this.foreground,
   });
 
   final String label;
-  final IconData icon;
   final Color background;
   final Color foreground;
 
@@ -114,20 +110,13 @@ class _Badge extends StatelessWidget {
     ),
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 13, color: foreground),
-          const SizedBox(width: 5),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: foreground,
-            ),
-          ),
-        ],
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: foreground,
+        ),
       ),
     ),
   );
@@ -160,6 +149,56 @@ class TaskMessage extends StatelessWidget {
             textAlign: TextAlign.center,
           ),
           if (action != null) ...[const SizedBox(height: 8), action!],
+        ],
+      ),
+    );
+  }
+}
+
+class TaskLoadNotice extends StatelessWidget {
+  const TaskLoadNotice({super.key, required this.state, required this.onRetry});
+
+  final TasksState state;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    if (state.phase != TasksPhase.ready) return const SizedBox.shrink();
+    final count = state.unreadableCount;
+    final messages = [
+      ?state.loadError,
+      if (count == 1)
+        'One saved task could not be read. Its data is still stored.',
+      if (count > 1)
+        '$count saved tasks could not be read. Their data is still stored.',
+    ];
+    if (messages.isEmpty) return const SizedBox.shrink();
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      decoration: BoxDecoration(
+        color: colors.errorContainer,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                messages.join('\n'),
+                style: TextStyle(color: colors.onErrorContainer),
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: state.busy ? null : onRetry,
+            style: TextButton.styleFrom(
+              foregroundColor: colors.onErrorContainer,
+            ),
+            child: const Text('Retry'),
+          ),
         ],
       ),
     );

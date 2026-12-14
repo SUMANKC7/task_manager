@@ -2,6 +2,9 @@ enum TaskPriority { low, medium, high }
 
 enum TaskStatus { pending, completed }
 
+final firstTaskDate = DateTime.utc(1900);
+final lastTaskDate = DateTime.utc(9999, 12, 31);
+
 DateTime calendarDay(DateTime date) =>
     DateTime.utc(date.year, date.month, date.day);
 
@@ -24,6 +27,18 @@ class TaskDraft {
   final String? description;
   final TaskPriority priority;
   final DateTime? dueDate;
+
+  static String? titleError(String? title) =>
+      title == null || title.trim().isEmpty ? 'Enter a title.' : null;
+
+  static String? dateError(DateTime? date) {
+    if (date == null) return 'Choose a due date.';
+    final day = calendarDay(date);
+    if (day.isBefore(firstTaskDate) || day.isAfter(lastTaskDate)) {
+      return 'Choose a date between 1900 and 9999.';
+    }
+    return null;
+  }
 }
 
 class Task {

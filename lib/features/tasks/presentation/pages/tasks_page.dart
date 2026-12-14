@@ -51,33 +51,13 @@ class _TasksPageState extends State<TasksPage> {
   }
 
   @override
-  Widget build(BuildContext context) => MultiBlocListener(
-    listeners: [
-      BlocListener<ThemeBloc, ThemeState>(
-        listener: (context, state) {
-          if (state.error != null) {
-            ScaffoldMessenger.of(context)
-                .showSnackBar(SnackBar(content: Text(state.error!)));
-          }
-        },
-      ),
-      BlocListener<TasksBloc, TasksState>(
-        listenWhen: (previous, current) =>
-            current.phase == TasksPhase.ready &&
-            current.loadError != null &&
-            previous.loadError != current.loadError,
-        listener: (context, state) =>
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(state.loadError!),
-                action: SnackBarAction(
-                  label: 'Retry',
-                  onPressed: () => _refresh(context),
-                ),
-              ),
-            ),
-      ),
-    ],
+  Widget build(BuildContext context) => BlocListener<ThemeBloc, ThemeState>(
+    listener: (context, state) {
+      if (state.error case final error?) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error)));
+      }
+    },
     child: BlocBuilder<TasksBloc, TasksState>(builder: _buildPage),
   );
 
@@ -101,7 +81,7 @@ class _TasksPageState extends State<TasksPage> {
           bottom: false,
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 530),
+              constraints: const BoxConstraints(maxWidth: taskPageMaxWidth),
               child: IndexedStack(
                 index: _calendar ? 1 : 0,
                 children: [
@@ -176,6 +156,10 @@ class _TasksPageState extends State<TasksPage> {
                       const SizedBox(height: 9),
                     ],
                     if (state.busy) const LinearProgressIndicator(),
+                    TaskLoadNotice(
+                      state: state,
+                      onRetry: () => _refresh(context),
+                    ),
                     if (state.phase == TasksPhase.failed)
                       TaskMessage(
                         icon: Icons.error_outline,
@@ -188,7 +172,12 @@ class _TasksPageState extends State<TasksPage> {
                     else if (state.phase == TasksPhase.ready &&
                         page.tasks.isEmpty)
                       if (state.saved.isEmpty)
-                        EmptyTasksMessage(title: 'No tasks yet', onAdd: onAdd)
+                        EmptyTasksMessage(
+                          title: state.unreadableCount == 0
+                              ? 'No tasks yet'
+                              : 'No readable tasks',
+                          onAdd: onAdd,
+                        )
                       else
                         const EmptyTasksMessage(
                           title: 'No matching tasks',

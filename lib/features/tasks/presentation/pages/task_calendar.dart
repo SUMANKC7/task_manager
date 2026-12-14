@@ -31,17 +31,24 @@ class TaskCalendar extends StatefulWidget {
 }
 
 class _TaskCalendarState extends State<TaskCalendar> {
-  static final _firstDate = DateTime.utc(1900);
-  static final _lastDate = DateTime.utc(9999, 12, 31);
-  static final _firstMonday = _firstDate.subtract(
-    Duration(days: _firstDate.weekday - 1),
+  static const _windowSize = 53;
+  static final _firstMonday = firstTaskDate.subtract(
+    Duration(days: firstTaskDate.weekday - 1),
   );
+  static final _lastWeek = _weekIndex(lastTaskDate);
 
   TaskStatus? _status;
-  late final _weeks = PageController(initialPage: _weekIndex(widget.day));
+  late int _startWeek = _windowStart(_weekIndex(widget.day));
+  late final _weeks = PageController(
+    initialPage: _weekIndex(widget.day) - _startWeek,
+    keepPage: false,
+  );
 
   static int _weekIndex(DateTime date) =>
       calendarDay(date).difference(_firstMonday).inDays ~/ 7;
+
+  static int _windowStart(int week) =>
+      (week - _windowSize ~/ 2).clamp(0, _lastWeek - _windowSize + 1);
 
   @override
   void dispose() {
@@ -50,21 +57,58 @@ class _TaskCalendarState extends State<TaskCalendar> {
   }
 
   void _showDay(DateTime date) {
-    if (_weeks.hasClients) _weeks.jumpToPage(_weekIndex(date));
+    _showWeek(_weekIndex(date));
     widget.onDay(date);
   }
 
+  void _showWeek(int week) {
+    if (week < _startWeek || week >= _startWeek + _windowSize) {
+      setState(() => _startWeek = _windowStart(week));
+    }
+    if (_weeks.hasClients) _weeks.jumpToPage(week - _startWeek);
+  }
+
+  bool _recenterAtEdge(ScrollEndNotification notification) {
+    if (notification.depth != 0 || notification.metrics is! PageMetrics) {
+      return false;
+    }
+    final page = (notification.metrics as PageMetrics).page?.round();
+    if (page != 0 && page != _windowSize - 1) return false;
+    final week = _startWeek + page!;
+    final start = _windowStart(week);
+    if (start == _startWeek) return false;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          !_weeks.hasClients ||
+          _weeks.page?.round() != page ||
+          _startWeek + page != week) {
+        return;
+      }
+      setState(() => _startWeek = start);
+      _weeks.jumpToPage(week - start);
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+    return false;
+  }
+
   void _moveWeek(int amount) {
-    final date = widget.day.add(Duration(days: amount * 7));
-    if (!date.isBefore(_firstDate) && !date.isAfter(_lastDate)) _showDay(date);
+    final page = _weeks.hasClients ? _weeks.page?.round() : null;
+    final week = (_startWeek + (page ?? _weeks.initialPage) + amount).clamp(
+      0,
+      _lastWeek,
+    );
+    final date = _firstMonday.add(
+      Duration(days: week * 7 + widget.day.weekday - 1),
+    );
+    _showDay(date.isAfter(lastTaskDate) ? lastTaskDate : date);
   }
 
   Future<void> _pickDay() async {
     final date = await showDatePicker(
       context: context,
       initialDate: widget.day,
-      firstDate: _firstDate,
-      lastDate: _lastDate,
+      firstDate: firstTaskDate,
+      lastDate: lastTaskDate,
     );
     if (mounted && date != null) _showDay(calendarDay(date));
   }
@@ -78,16 +122,7 @@ class _TaskCalendarState extends State<TaskCalendar> {
     final selected = widget.day;
     final textScaler = MediaQuery.textScalerOf(context);
     final scrollBehavior = ScrollConfiguration.of(context);
-    final dueDays = <DateTime>{};
-    final tasks = <Task>[];
-    for (final task in widget.state.saved) {
-      dueDays.add(task.dueDate);
-      if (task.dueDate == selected &&
-          (_status == null || task.status == _status)) {
-        tasks.add(task);
-      }
-    }
-    tasks.sort((a, b) => a.id.compareTo(b.id));
+    final (:tasks, :dueDays) = widget.state.calendar(selected, _status);
 
     return RefreshIndicator(
       onRefresh: widget.onRefresh,
@@ -190,42 +225,45 @@ class _TaskCalendarState extends State<TaskCalendar> {
                     : colors.surface,
                 child: SizedBox(
                   height: 64 + textScaler.scale(10) + textScaler.scale(14),
-                  child: PageView.builder(
-                    controller: _weeks,
-                    itemCount: _weekIndex(_lastDate) + 1,
-                    scrollBehavior: scrollBehavior.copyWith(
-                      dragDevices: {
-                        ...scrollBehavior.dragDevices,
-                        PointerDeviceKind.mouse,
+                  child: NotificationListener<ScrollEndNotification>(
+                    onNotification: _recenterAtEdge,
+                    child: PageView.builder(
+                      controller: _weeks,
+                      itemCount: _windowSize,
+                      scrollBehavior: scrollBehavior.copyWith(
+                        dragDevices: {
+                          ...scrollBehavior.dragDevices,
+                          PointerDeviceKind.mouse,
+                        },
+                      ),
+                      itemBuilder: (context, index) {
+                        final monday = _firstMonday.add(
+                          Duration(days: (_startWeek + index) * 7),
+                        );
+                        final week = List.generate(
+                          7,
+                          (offset) => monday.add(Duration(days: offset)),
+                        );
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 18),
+                          child: Row(
+                            children: [
+                              for (final (offset, date) in week.indexed) ...[
+                                if (offset > 0) const SizedBox(width: 5),
+                                Expanded(
+                                  child: _WeekDay(
+                                    date: date,
+                                    selected: date == selected,
+                                    hasTasks: dueDays.contains(date),
+                                    onPressed: widget.onDay,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        );
                       },
                     ),
-                    itemBuilder: (context, index) {
-                      final monday = _firstMonday.add(
-                        Duration(days: index * 7),
-                      );
-                      final week = List.generate(
-                        7,
-                        (offset) => monday.add(Duration(days: offset)),
-                      );
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 18),
-                        child: Row(
-                          children: [
-                            for (final (offset, date) in week.indexed) ...[
-                              if (offset > 0) const SizedBox(width: 5),
-                              Expanded(
-                                child: _WeekDay(
-                                  date: date,
-                                  selected: date == selected,
-                                  hasTasks: dueDays.contains(date),
-                                  onPressed: widget.onDay,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      );
-                    },
                   ),
                 ),
               ),
@@ -289,6 +327,10 @@ class _TaskCalendarState extends State<TaskCalendar> {
                   ),
                   const SizedBox(height: 10),
                   if (widget.state.busy) const LinearProgressIndicator(),
+                  TaskLoadNotice(
+                    state: widget.state,
+                    onRetry: widget.onRefresh,
+                  ),
                   if (widget.state.phase == TasksPhase.failed)
                     TaskMessage(
                       icon: Icons.error_outline,
@@ -301,7 +343,11 @@ class _TaskCalendarState extends State<TaskCalendar> {
                   else if (widget.state.phase == TasksPhase.ready &&
                       tasks.isEmpty)
                     EmptyTasksMessage(
-                      title: 'No matching tasks for this day',
+                      title:
+                          widget.state.saved.isEmpty &&
+                              widget.state.unreadableCount > 0
+                          ? 'No readable tasks'
+                          : 'No matching tasks for this day',
                       onAdd: widget.onAdd,
                     ),
                 ],
@@ -344,7 +390,8 @@ class _WeekDay extends StatelessWidget {
     final localizations = MaterialLocalizations.of(context);
     final fullDate = localizations.formatFullDate(date);
     final weekday = fullDate.split(',').first;
-    final enabled = date.year >= 1900 && date.year <= 9999;
+    final enabled =
+        !date.isBefore(firstTaskDate) && !date.isAfter(lastTaskDate);
     return Semantics(
       key: ValueKey('calendar-day-${calendarDateKey(date)}'),
       label: fullDate,

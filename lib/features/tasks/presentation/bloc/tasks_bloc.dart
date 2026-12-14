@@ -161,11 +161,19 @@ class TasksBloc extends Bloc<TasksEvent, TasksState> {
       state.copyWith(
         phase: hasLoaded ? TasksPhase.ready : TasksPhase.loading,
         busy: true,
+        clearLoadError: true,
       ),
     );
     try {
-      final tasks = await _useCases.list();
-      emit(state.copyWith(phase: TasksPhase.ready, saved: tasks, busy: false));
+      final result = await _useCases.list();
+      emit(
+        state.copyWith(
+          phase: TasksPhase.ready,
+          saved: result.tasks,
+          unreadableCount: result.unreadableCount,
+          busy: false,
+        ),
+      );
     } on TaskFailure catch (failure) {
       emit(
         state.copyWith(

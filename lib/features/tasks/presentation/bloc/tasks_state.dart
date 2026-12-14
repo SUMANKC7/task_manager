@@ -24,6 +24,7 @@ class TasksState {
     this.limit = pageSize,
     this.busy = false,
     this.loadError,
+    this.unreadableCount = 0,
   });
 
   static const pageSize = 20;
@@ -33,6 +34,7 @@ class TasksState {
   final int limit;
   final bool busy;
   final String? loadError;
+  final int unreadableCount;
 
   int get completed =>
       saved.where((task) => task.status == TaskStatus.completed).length;
@@ -43,6 +45,22 @@ class TasksState {
       if (task.id == id) return task;
     }
     return null;
+  }
+
+  ({List<Task> tasks, Set<DateTime> dueDays}) calendar(
+    DateTime day,
+    TaskStatus? status,
+  ) {
+    final dueDays = <DateTime>{};
+    final tasks = <Task>[];
+    for (final task in saved) {
+      dueDays.add(task.dueDate);
+      if (task.dueDate == day && (status == null || task.status == status)) {
+        tasks.add(task);
+      }
+    }
+    tasks.sort((a, b) => a.id.compareTo(b.id));
+    return (tasks: tasks, dueDays: dueDays);
   }
 
   ({List<Task> tasks, bool hasMore}) get page {
@@ -79,12 +97,15 @@ class TasksState {
     int? limit,
     bool? busy,
     String? loadError,
+    bool clearLoadError = false,
+    int? unreadableCount,
   }) => TasksState(
     phase: phase ?? this.phase,
     saved: saved == null ? this.saved : List.unmodifiable(saved),
     query: query ?? this.query,
     limit: limit ?? this.limit,
     busy: busy ?? this.busy,
-    loadError: loadError,
+    loadError: clearLoadError ? null : loadError ?? this.loadError,
+    unreadableCount: unreadableCount ?? this.unreadableCount,
   );
 }

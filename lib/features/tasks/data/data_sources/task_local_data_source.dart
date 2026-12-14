@@ -4,7 +4,7 @@ import 'package:injectable/injectable.dart';
 import '../../../../core/storage/hive_storage.dart';
 
 abstract interface class TaskLocalDataSource {
-  Future<Box<Map>> open();
+  Future<Box<dynamic>> open();
 }
 
 @LazySingleton(as: TaskLocalDataSource)
@@ -14,5 +14,5 @@ class HiveTaskLocalDataSource implements TaskLocalDataSource {
   final HiveStorage _storage;
 
   @override
-  Future<Box<Map>> open() => _storage.open<Map>('tasks');
+  Future<Box<dynamic>> open() => _storage.open<dynamic>('tasks');
 }

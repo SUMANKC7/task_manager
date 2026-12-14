@@ -2,7 +2,6 @@
 import 'package:flutter/material.dart';
 
 import '../../domain/entities/task.dart';
-import '../../domain/use_cases/task_use_cases.dart';
 import '../bloc/tasks_bloc.dart';
 import '../widgets/task_appearance.dart';
 import '../widgets/task_widgets.dart';
@@ -63,10 +62,10 @@ class _TaskFormPageState extends State<TaskFormPage> {
 
   Future<void> _chooseDate(FormFieldState<DateTime> field) async {
     final date = await showDatePicker(
-      context: context,
+      context: field.context,
       initialDate: field.value ?? DateTime.now(),
-      firstDate: DateTime(1900),
-      lastDate: DateTime(9999, 12, 31),
+      firstDate: firstTaskDate,
+      lastDate: lastTaskDate,
     );
     if (field.mounted && date != null) field.didChange(date);
   }
@@ -88,6 +87,21 @@ class _TaskFormPageState extends State<TaskFormPage> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Theme(
+      data: theme.brightness == Brightness.dark
+          ? theme.copyWith(
+              colorScheme: theme.colorScheme.copyWith(
+                primary: taskPeach,
+                onPrimary: taskOnPeach,
+              ),
+            )
+          : theme,
+      child: Builder(builder: _buildForm),
+    );
+  }
+
+  Widget _buildForm(BuildContext context) {
     final editing = widget.task != null;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
@@ -103,7 +117,7 @@ class _TaskFormPageState extends State<TaskFormPage> {
           child: SafeArea(
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 530),
+                constraints: const BoxConstraints(maxWidth: taskPageMaxWidth),
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(18, 6, 18, 8),
                   child: Column(
@@ -157,7 +171,7 @@ class _TaskFormPageState extends State<TaskFormPage> {
                                     radius: 30,
                                     hint: 'Enter a title',
                                   ),
-                                  validator: TaskUseCases.titleError,
+                                  validator: TaskDraft.titleError,
                                 ),
                                 const SizedBox(height: 25),
                                 const _FieldLabel(
@@ -184,7 +198,7 @@ class _TaskFormPageState extends State<TaskFormPage> {
                                   initialValue:
                                       widget.task?.dueDate ??
                                       widget.initialDueDate,
-                                  validator: TaskUseCases.dateError,
+                                  validator: TaskDraft.dateError,
                                   builder: (field) => Material(
                                     color: colors.surfaceContainerLowest,
                                     borderRadius: BorderRadius.circular(30),

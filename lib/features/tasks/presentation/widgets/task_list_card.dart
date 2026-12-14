@@ -44,13 +44,11 @@ class TaskListCard extends StatelessWidget {
     final complete = task.status == TaskStatus.completed;
     final overdue = task.isOverdue(DateTime.now());
     final date = MaterialLocalizations.of(context);
-    final statusLabel = overdue ? 'Overdue' : enumLabel(task.status);
+    final statusLabel = enumLabel(task.status);
     const completedColor = Color(0xff126538);
-    final statusBackground = switch ((complete, overdue)) {
-      (true, _) => completedColor,
-      (_, true) => const Color(0xffaf2020),
-      _ => const Color(0xff1b1b1b),
-    };
+    final statusBackground = complete
+        ? completedColor
+        : const Color(0xff1b1b1b);
 
     final checkbox = Checkbox(
       value: complete,
@@ -167,6 +165,15 @@ class TaskListCard extends StatelessWidget {
                           color: dateForeground,
                         ),
                       ),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          date.formatYear(task.dueDate),
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: dateForeground,
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -185,7 +192,22 @@ class TaskListCard extends StatelessWidget {
                           alignment: Alignment.topRight,
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
-                            children: [status, checkbox],
+                            children: [
+                              status,
+                              if (overdue)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 3),
+                                  child: Text(
+                                    'Overdue',
+                                    textAlign: TextAlign.center,
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: colors.error,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              checkbox,
+                            ],
                           ),
                         ),
                       ),

@@ -36,7 +36,7 @@ void main() {
       await pickDueDate(tester);
       await saveTask(tester);
       final repository = services<TaskRepository>();
-      final created = (await repository.list()).singleWhere(
+      final created = (await repository.list()).tasks.singleWhere(
         (task) => task.title == title,
       );
       addTearDown(() async {
@@ -86,7 +86,7 @@ void main() {
       await tapText(tester, 'Delete');
       expect(find.text(updated), findsNothing);
       expect(
-        (await repository.list()).any((task) => task.id == created.id),
+        (await repository.list()).tasks.any((task) => task.id == created.id),
         isFalse,
       );
     },

@@ -63,7 +63,8 @@ void main() {
 
   setUp(() {
     repository = _Repository();
-    when(repository.list).thenAnswer((_) async => [report, audit]);
+    when(repository.list)
+        .thenAnswer((_) async => (tasks: [report, audit], unreadableCount: 0));
     bloc = TasksBloc(TaskUseCases(repository));
   });
 
@@ -94,7 +95,8 @@ void main() {
     final failed = await load();
     expect(failed.phase, TasksPhase.failed);
     expect(failed.loadError, 'Try again');
-    when(repository.list).thenAnswer((_) async => [report]);
+    when(repository.list)
+        .thenAnswer((_) async => (tasks: [report], unreadableCount: 0));
     final retry = TasksRefreshed();
     bloc.add(retry);
     await retry.done;
@@ -102,7 +104,8 @@ void main() {
   });
 
   test('adds the saved task to the list', () async {
-    when(repository.list).thenAnswer((_) async => []);
+    when(repository.list)
+        .thenAnswer((_) async => (tasks: <Task>[], unreadableCount: 0));
     when(() => repository.create(any())).thenAnswer((_) async => report);
     await load();
     final event = TaskCreated(draft);
@@ -189,12 +192,15 @@ void main() {
     'sorts by due date or priority, with dates and IDs breaking ties',
     () async {
       when(repository.list).thenAnswer(
-        (_) async => [
-          report,
-          audit,
-          _task(4, 'C', priority: TaskPriority.high),
-          _task(3, 'B', priority: TaskPriority.high),
-        ],
+        (_) async => (
+          tasks: [
+            report,
+            audit,
+            _task(4, 'C', priority: TaskPriority.high),
+            _task(3, 'B', priority: TaskPriority.high),
+          ],
+          unreadableCount: 0,
+        ),
       );
       expect(_ids(await load()), [2, 3, 4, 1]);
       expect(_ids(await _send(bloc, const TasksSorted(TaskSort.priority))), [
@@ -208,14 +214,17 @@ void main() {
 
   test('paginates after filtering and resets when the sort changes', () async {
     when(repository.list).thenAnswer(
-      (_) async => [
-        for (var i = 0; i < 45; i++)
-          _task(
-            i,
-            'Task $i',
-            priority: i.isEven ? TaskPriority.high : TaskPriority.low,
-          ),
-      ],
+      (_) async => (
+        tasks: [
+          for (var i = 0; i < 45; i++)
+            _task(
+              i,
+              'Task $i',
+              priority: i.isEven ? TaskPriority.high : TaskPriority.low,
+            ),
+        ],
+        unreadableCount: 0,
+      ),
     );
     await load();
     final first = await _send(
@@ -261,7 +270,8 @@ void main() {
     await _send(bloc, deleted, (state) => state.busy);
     bloc.add(refreshed);
     verify(repository.list).called(1);
-    when(repository.list).thenAnswer((_) async => [report]);
+    when(repository.list)
+        .thenAnswer((_) async => (tasks: [report], unreadableCount: 0));
     write.complete();
     await refreshed.done;
     expect(bloc.state.query, query);

@@ -1,7 +1,9 @@
 import '../entities/task.dart';
 
+typedef TaskLoadResult = ({List<Task> tasks, int unreadableCount});
+
 abstract interface class TaskRepository {
-  Future<List<Task>> list();
+  Future<TaskLoadResult> list();
   Future<Task> create(TaskDraft draft);
   Future<Task> edit(int id, TaskDraft draft);
   Future<void> delete(int id);

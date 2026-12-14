@@ -36,13 +36,18 @@ void main() {
   setUp(() {
     repository = _Repository();
     preferences = _Preferences();
-    when(repository.list).thenAnswer((_) async => [task]);
+    when(repository.list)
+        .thenAnswer((_) async => (tasks: [task], unreadableCount: 0));
     when(preferences.read).thenAnswer((_) async => ThemeMode.light);
   });
 
-  Future<void> showApp(WidgetTester tester, {Size? size}) async {
+  Future<void> showApp(
+    WidgetTester tester, {
+    Size? size,
+    double devicePixelRatio = 1,
+  }) async {
     if (size != null) {
-      tester.view.devicePixelRatio = 1;
+      tester.view.devicePixelRatio = devicePixelRatio;
       tester.view.physicalSize = size;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
@@ -89,10 +94,104 @@ void main() {
     expect(find.text(task.title), findsOneWidget);
   });
 
+  testWidgets('opens Home and Calendar at a fractional phone width', (
+    tester,
+  ) async {
+    await showApp(
+      tester,
+      size: const Size(1080, 2400),
+      devicePixelRatio: 2.625,
+    );
+    expect(find.text(task.title), findsOneWidget);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(TaskBottomBar),
+        matching: find.text('Calendar'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(PageView), findsOneWidget);
+    final pager = tester.widget<PageView>(find.byType(PageView)).controller!;
+    final today = calendarDay(DateTime.now());
+    final currentMonday = today.subtract(Duration(days: today.weekday - 1));
+    final edgeMonday = currentMonday.add(const Duration(days: 26 * 7));
+    Finder day(DateTime date) =>
+        find.byKey(ValueKey('calendar-day-${calendarDateKey(date)}'));
+
+    pager.jumpToPage(52);
+    await tester.pumpAndSettle();
+    expect(day(edgeMonday).hitTestable(), findsOneWidget);
+    await tester.fling(day(edgeMonday), const Offset(-230, 0), 650);
+    await tester.pumpAndSettle();
+    expect(
+      day(edgeMonday.add(const Duration(days: 7))).hitTestable(),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('warns about unreadable tasks and clears the warning on retry', (
+    tester,
+  ) async {
+    when(repository.list)
+        .thenAnswer((_) async => (tasks: [task], unreadableCount: 1));
+    await showApp(tester);
+    final warning = find.text(
+      'One saved task could not be read. Its data is still stored.',
+    );
+    expect(warning, findsOneWidget);
+    expect(find.text(task.title), findsOneWidget);
+
+    when(repository.list).thenThrow(const TaskFailure('Could not load tasks.'));
+    await tapText(tester, 'Retry');
+    expect(find.textContaining('Could not load tasks.'), findsOneWidget);
+    expect(find.text(task.title), findsOneWidget);
+
+    when(repository.list)
+        .thenAnswer((_) async => (tasks: [task], unreadableCount: 0));
+    await tapText(tester, 'Retry');
+    expect(warning, findsNothing);
+    expect(find.textContaining('Could not load tasks.'), findsNothing);
+  });
+
+  testWidgets('distinguishes all unreadable tasks from empty storage', (
+    tester,
+  ) async {
+    when(repository.list)
+        .thenAnswer((_) async => (tasks: <Task>[], unreadableCount: 2));
+    await showApp(tester);
+    expect(find.text('No readable tasks'), findsOneWidget);
+    expect(find.text('No tasks yet'), findsNothing);
+    expect(find.byTooltip('Add task'), findsOneWidget);
+  });
+
+  testWidgets('shows the year and keeps overdue tasks labeled Pending', (
+    tester,
+  ) async {
+    final overdue = Task(
+      id: 2,
+      title: 'Overdue report',
+      priority: TaskPriority.high,
+      dueDate: DateTime(2000, 1, 1),
+      status: TaskStatus.pending,
+    );
+    when(repository.list)
+        .thenAnswer((_) async => (tasks: [overdue], unreadableCount: 0));
+    await showApp(tester);
+    final card = find.widgetWithText(Card, overdue.title);
+    for (final label in ['2000', 'Pending', 'Overdue']) {
+      expect(
+        find.descendant(of: card, matching: find.text(label)),
+        findsOneWidget,
+      );
+    }
+  });
+
   testWidgets('distinguishes empty storage from an empty search', (
     tester,
   ) async {
-    when(repository.list).thenAnswer((_) async => []);
+    when(repository.list)
+        .thenAnswer((_) async => (tasks: <Task>[], unreadableCount: 0));
     await showApp(tester, size: const Size(393, 852));
     expect(find.text('No tasks yet'), findsOneWidget);
     final emptyIllustration = tester.widget<Image>(find.byType(Image)).image;
@@ -102,7 +201,8 @@ void main() {
     await tester.tap(find.byTooltip('Close task form'));
     await tester.pumpAndSettle();
 
-    when(repository.list).thenAnswer((_) async => [task]);
+    when(repository.list)
+        .thenAnswer((_) async => (tasks: [task], unreadableCount: 0));
     expect(find.byTooltip('Refresh tasks'), findsNothing);
     await tester.drag(
       find.byKey(const PageStorageKey('home')),
@@ -279,7 +379,9 @@ void main() {
       dueDate: adjacent,
       status: TaskStatus.pending,
     );
-    when(repository.list).thenAnswer((_) async => [scheduled, later]);
+    when(
+      repository.list,
+    ).thenAnswer((_) async => (tasks: [scheduled, later], unreadableCount: 0));
     when(() => repository.setStatus(scheduled.id, TaskStatus.completed))
         .thenAnswer((_) async => scheduled.withStatus(TaskStatus.completed));
     await showApp(tester, size: const Size(393, 852));
@@ -366,16 +468,19 @@ void main() {
     final monday = today.subtract(Duration(days: today.weekday - 1));
     final nextMonday = monday.add(const Duration(days: 7));
     when(repository.list).thenAnswer(
-      (_) async => [
-        for (var index = 1; index <= 12; index++)
-          Task(
-            id: index,
-            title: 'Scheduled task $index',
-            priority: TaskPriority.medium,
-            dueDate: nextMonday,
-            status: TaskStatus.pending,
-          ),
-      ],
+      (_) async => (
+        tasks: [
+          for (var index = 1; index <= 12; index++)
+            Task(
+              id: index,
+              title: 'Scheduled task $index',
+              priority: TaskPriority.medium,
+              dueDate: nextMonday,
+              status: TaskStatus.pending,
+            ),
+        ],
+        unreadableCount: 0,
+      ),
     );
     await showApp(tester, size: const Size(320, 640));
     await tester.tap(
@@ -415,6 +520,26 @@ void main() {
     for (final date in dates) {
       expect(date.hitTestable(), findsOneWidget);
     }
+  });
+
+  testWidgets('centers the details card and header on a wide screen', (
+    tester,
+  ) async {
+    await showApp(tester, size: const Size(1440, 900));
+    final listCard = tester.getRect(find.widgetWithText(Card, task.title));
+    await tapText(tester, task.title);
+
+    final detailsCard = tester.getRect(find.byType(Card));
+    final backButton = tester.getRect(find.byType(BackButton));
+    final editButton = tester.getRect(find.byTooltip('Edit task'));
+    expect(detailsCard.left, listCard.left);
+    expect(detailsCard.right, listCard.right);
+    expect(backButton.left, detailsCard.left);
+    expect(editButton.right, detailsCard.right);
+
+    await tester.tap(find.byTooltip('Edit task'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit task'), findsOneWidget);
   });
 
   testWidgets('cancels and then confirms deletion', (tester) async {
