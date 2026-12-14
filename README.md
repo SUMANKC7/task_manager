@@ -2,6 +2,10 @@
 
 Taskroom is an offline-first task manager for Android with a local Chrome demo. Create, edit, complete, reopen, and delete tasks with priorities and due dates. Search by title, combine status and priority filters, and sort by earliest due date or highest priority. The overview counts readable tasks, and the list loads 20 matching tasks at a time. Use the sun or moon button to switch between light and dark themes. Open the Calendar tab to browse tasks by due date.
 
+> **[Download Taskroom for Android](downloads/app-release.apk?raw=true)**
+>
+> Signed release APK · 51.8 MB. Open the downloaded APK on your Android device to install it.
+
 [View Android and web screenshots](#screenshots)
 
 ## Setup
@@ -75,7 +79,7 @@ Store the release keystore and its `key.properties` file outside the repository.
 flutter build apk --release
 ```
 
-Attach `build/app/outputs/flutter-apk/app-release.apk` to a GitHub Release. Keep the keystore and properties file private. [Flutter Android release signing](https://docs.flutter.dev/deployment/android#sign-the-app)
+The build writes the signed APK to `build/app/outputs/flutter-apk/app-release.apk`. Keep the keystore and properties file private. [Flutter Android release signing](https://docs.flutter.dev/deployment/android#sign-the-app)
 
 ## Chrome offline demo
 
